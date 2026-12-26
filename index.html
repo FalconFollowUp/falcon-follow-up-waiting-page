@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Falcon Follow-up demo · waking up</title>
+<meta name="description" content="Waiting page for the Falcon Follow-up online demo. It opens the demo as soon as the free server has woken up.">
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#1b2b5c 0%,#0a1230 55%,#050916 100%);color:#fff;font-family:Georgia,'Times New Roman',serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.title{position:fixed;left:0;right:0;bottom:4vh;text-align:center;pointer-events:none}
+.title h1{margin:0;font-weight:400;font-style:italic;font-size:clamp(36px,7vw,88px);letter-spacing:.01em;color:#ffe9b0;text-shadow:0 0 18px rgba(255,200,90,.7),0 0 46px rgba(255,140,60,.45);animation:glow 3s ease-in-out infinite alternate}
+.title p{margin:8px 0 0;font-size:clamp(13px,1.8vw,20px);letter-spacing:.35em;color:#b9c7ee}
+@keyframes glow{from{text-shadow:0 0 12px rgba(255,200,90,.5),0 0 30px rgba(255,140,60,.3)}to{text-shadow:0 0 22px rgba(255,210,110,.9),0 0 60px rgba(255,150,70,.55)}}
+.hint{position:fixed;top:14px;right:16px;font:12px system-ui,sans-serif;color:#8fa0cf;opacity:.8}
+.status{margin:18px auto 0;max-width:560px;padding:0 16px;font:15px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:#dbe4ff;pointer-events:auto}
+.status b{color:#ffe9b0;font-weight:600}
+.dots i{display:inline-block;width:6px;height:6px;margin:0 3px;border-radius:50%;background:#ffd24a;animation:dot 1.2s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+.status a{color:#ffd24a}
+.status small{display:block;margin-top:6px;color:#8fa0cf;font-size:12px}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none;opacity:.8}}
+@media (prefers-reduced-motion:reduce){.title h1{animation:none}}
+</style></head><body>
+<canvas id="c" aria-label="A 3D Christmas tree made of glowing lights, slowly turning, with falling snow, while the demo wakes up"></canvas>
+<div class="title"><h1>Merry Christmas</h1><p>PEACE · JOY · WARM WISHES</p>
+<div class="status" role="status" aria-live="polite"><span id="msg"><b>Falcon Follow-up</b> demo is waking up</span> <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+<small id="sub">The free server sleeps when nobody uses it. This page opens the demo by itself as soon as it is ready, usually within a minute.</small></div></div>
+<div class="hint">Drag to turn the tree</div>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W, H, DPR;
+function size() { DPR = Math.min(2, devicePixelRatio || 1); W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR; }
+size(); addEventListener('resize', size);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const TREE_H = 3.2, BASE_R = 1.35, BASE_Y = -1.5, GROUND = BASE_Y - 0.25;
+
+// Tree needles: points scattered in a cone, a little denser at the edge.
+const needles = [];
+for (let i = 0; i < 2600; i++) {
+  const t = Math.pow(Math.random(), 0.8), y = BASE_Y + t * TREE_H, r = (1 - t) * BASE_R * Math.sqrt(rnd(0.35, 1));
+  const a = rnd(0, Math.PI * 2), g = 90 + Math.floor(rnd(0, 90));
+  needles.push({ x: Math.cos(a) * r, y, z: Math.sin(a) * r, c: `rgb(${20 + g / 6 | 0},${g},${50 + g / 4 | 0})`, s: rnd(1.2, 2.4) });
+}
+// Lights: a spiral garland of coloured bulbs that twinkle.
+const COLORS = ['#ff4d5e', '#ffd24a', '#4fb6ff', '#ffffff', '#ff9a3c', '#b57bff'];
+const lights = [];
+for (let i = 0; i < 170; i++) {
+  const t = i / 170, y = BASE_Y + t * TREE_H * 0.96, r = (1 - t) * BASE_R * 1.02, a = t * Math.PI * 2 * 7;
+  lights.push({ x: Math.cos(a) * r, y, z: Math.sin(a) * r, c: COLORS[i % COLORS.length], ph: rnd(0, 6.28) });
+}
+// Ornaments: bigger balls on the tree.
+const balls = [];
+for (let i = 0; i < 26; i++) {
+  const t = rnd(0.05, 0.8), r = (1 - t) * BASE_R * 0.98, a = rnd(0, 6.28);
+  balls.push({ x: Math.cos(a) * r, y: BASE_Y + t * TREE_H, z: Math.sin(a) * r, c: COLORS[i % 3 === 0 ? 0 : i % 3 === 1 ? 1 : 2] });
+}
+// Snow on the ground (a disc) and falling snow in 3D.
+const ground = [];
+for (let i = 0; i < 900; i++) { const r = Math.sqrt(Math.random()) * 4.2, a = rnd(0, 6.28); ground.push({ x: Math.cos(a) * r, y: GROUND + rnd(-0.03, 0.03), z: Math.sin(a) * r }); }
+const snow = [];
+for (let i = 0; i < 420; i++) snow.push({ x: rnd(-6, 6), y: rnd(-2, 5), z: rnd(-6, 6), v: rnd(0.25, 0.7), d: rnd(0, 6.28), s: rnd(1, 2.6) });
+// Presents under the tree: small 3D boxes drawn as their 8 corners' faces.
+// Presents: boxes with a ribbon band on each side, a cross of ribbon on the lid and a bow. rot turns each box.
+const gifts = [
+  { x: 0.78, z: -0.55, w: 0.46, d: 0.46, h: 0.36, rot: 0.35, c: '#d93a45', rb: '#f6cf5a' },
+  { x: -0.72, z: -0.62, w: 0.40, d: 0.40, h: 0.30, rot: -0.25, c: '#3b8fd6', rb: '#ffffff' },
+  { x: 0.05, z: -1.05, w: 0.56, d: 0.36, h: 0.26, rot: 0.1, c: '#f2bd3d', rb: '#d93a45' },
+  { x: -0.15, z: 0.95, w: 0.42, d: 0.42, h: 0.40, rot: 0.6, c: '#7c4dcc', rb: '#f6cf5a' },
+  { x: 0, z: 0, w: 0.22, d: 0.22, h: 0.27, rot: 0, c: '#6b4226', trunk: true },
+];
+
+let yaw = 0, pitch = 0.18, drag = null, spin = reduce ? 0 : 0.25;
+cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => { if (!drag) return; yaw = drag.yaw + (e.clientX - drag.x) * 0.008; pitch = Math.max(-0.1, Math.min(0.6, drag.pitch + (e.clientY - drag.y) * 0.004)); });
+cv.addEventListener('pointerup', () => { drag = null; });
+
+function project(p) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  let x = p.x * cy - p.z * sy, z = p.x * sy + p.z * cy, y = p.y - 0.2;
+  const y2 = y * cp - z * sp, z2 = y * sp + z * cp + 7.2;
+  const f = Math.min(W, H) * (H > W ? 1.4 : 1.0) / z2;
+  return { X: W / 2 + x * f, Y: H * (H > W ? 0.43 : 0.33) - y2 * f, z: z2, f };
+}
+function dot(X, Y, r, color, alpha = 1) { ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(X, Y, r, 0, 6.283); ctx.fill(); }
+function glowDot(X, Y, r, color, a) {
+  const g = ctx.createRadialGradient(X, Y, 0, X, Y, r * 5);
+  g.addColorStop(0, color); g.addColorStop(0.25, color + '99'); g.addColorStop(1, color + '00');
+  ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, r * 5, 0, 6.283); ctx.fill();
+}
+function boxFaces(g) {
+  const cr = Math.cos(g.rot), sr = Math.sin(g.rot), hw = g.w / 2, hd = g.d / 2, y0 = GROUND, y1 = GROUND + g.h;
+  const W3 = (lx, y, lz) => ({ x: g.x + lx * cr - lz * sr, y, z: g.z + lx * sr + lz * cr });
+  const rotN = (nx, ny, nz) => { const wx = nx * cr - nz * sr, wz = nx * sr + nz * cr; return { x: wx * Math.cos(yaw) - wz * Math.sin(yaw), y: ny, z: wx * Math.sin(yaw) + wz * Math.cos(yaw) }; };
+  // Each side: bottom-left, bottom-right, top-right, top-left (seen from outside); the lid last.
+  const sides = [
+    { c: [W3(-hw, y0, -hd), W3(hw, y0, -hd), W3(hw, y1, -hd), W3(-hw, y1, -hd)], n: rotN(0, 0, -1) },
+    { c: [W3(hw, y0, -hd), W3(hw, y0, hd), W3(hw, y1, hd), W3(hw, y1, -hd)], n: rotN(1, 0, 0) },
+    { c: [W3(hw, y0, hd), W3(-hw, y0, hd), W3(-hw, y1, hd), W3(hw, y1, hd)], n: rotN(0, 0, 1) },
+    { c: [W3(-hw, y0, hd), W3(-hw, y0, -hd), W3(-hw, y1, -hd), W3(-hw, y1, hd)], n: rotN(-1, 0, 0) },
+    { c: [W3(-hw, y1, -hd), W3(hw, y1, -hd), W3(hw, y1, hd), W3(-hw, y1, hd)], n: rotN(0, 1, 0), top: true },
+  ];
+  const L = { x: -0.45, y: 0.75, z: -0.5 }, ln = Math.hypot(L.x, L.y, L.z);
+  return sides.filter(f => f.n.z < 0.05 || f.top).map(f => {   // only faces turned toward the camera
+    const pts = f.c.map(project), light = 0.62 + 0.5 * Math.max(0, (f.n.x * L.x + f.n.y * L.y + f.n.z * L.z) / ln);
+    return { pts, light, top: f.top, z: pts.reduce((s, p) => s + p.z, 0) / 4 + (f.top ? -0.02 : 0) };
+  });
+}
+function drawFace(g, face) {
+  const [a, b, c, d] = face.pts, m = (p, q, t = 0.5) => ({ X: p.X + (q.X - p.X) * t, Y: p.Y + (q.Y - p.Y) * t });
+  ctx.globalAlpha = 1; ctx.fillStyle = shade(g.c, face.light);
+  ctx.beginPath(); face.pts.forEach((p, i) => i ? ctx.lineTo(p.X, p.Y) : ctx.moveTo(p.X, p.Y)); ctx.closePath(); ctx.fill();
+  if (g.trunk) return;
+  // A ribbon band 18% wide: a strip across the middle of each side; a cross on the lid.
+  const band = (p1, p2, p3, p4) => { ctx.beginPath(); ctx.moveTo(p1.X, p1.Y); ctx.lineTo(p2.X, p2.Y); ctx.lineTo(p3.X, p3.Y); ctx.lineTo(p4.X, p4.Y); ctx.closePath(); ctx.fill(); };
+  ctx.fillStyle = shade(g.rb, Math.min(1.1, face.light + 0.05));
+  band(m(a, b, 0.41), m(a, b, 0.59), m(d, c, 0.59), m(d, c, 0.41));
+  if (face.top) band(m(a, d, 0.41), m(a, d, 0.59), m(b, c, 0.59), m(b, c, 0.41));
+}
+function drawBow(g) {
+  const q = project({ x: g.x, y: GROUND + g.h + 0.03, z: g.z }), r = 0.075 * q.f;
+  ctx.globalAlpha = 1; ctx.fillStyle = g.rb; ctx.strokeStyle = shade(g.rb === '#ffffff' ? '#c8d2e0' : g.rb, 0.75); ctx.lineWidth = Math.max(1, r * 0.12);
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(q.X + s * r * 0.8, q.Y - r * 0.15, r * 0.8, r * 0.48, s * 0.45, 0, 6.283); ctx.fill(); ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(q.X, q.Y, r * 0.3, 0, 6.283); ctx.fill(); ctx.stroke();
+}
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const c = (v) => Math.max(0, Math.min(255, v * k | 0)); return `rgb(${c(n >> 16)},${c(n >> 8 & 255)},${c(n & 255)})`; }
+
+let last = performance.now(), time = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+  if (!drag) yaw += spin * dt;
+  ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
+
+  // Soft warm glow behind the tree.
+  const c = project({ x: 0, y: 0.1, z: 0 }), gr = ctx.createRadialGradient(c.X, c.Y, 0, c.X, c.Y, c.f * 2.6);
+  gr.addColorStop(0, 'rgba(255,200,110,.22)'); gr.addColorStop(1, 'rgba(255,200,110,0)'); ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+
+  const items = [];
+  for (const p of ground) { const q = project(p); items.push({ z: q.z, draw: () => dot(q.X, q.Y, 1.4 * (q.f / 120), '#dfe8ff', 0.55) }); }
+  for (const p of needles) { const q = project(p); items.push({ z: q.z, draw: () => dot(q.X, q.Y, p.s * (q.f / 140), p.c, 0.95) }); }
+  for (const b of balls) { const q = project(b); items.push({ z: q.z, draw: () => { const r = 0.075 * q.f; const g = ctx.createRadialGradient(q.X - r * .35, q.Y - r * .35, r * .1, q.X, q.Y, r); g.addColorStop(0, '#fff'); g.addColorStop(0.25, b.c); g.addColorStop(1, shade(b.c, 0.45)); ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.X, q.Y, r, 0, 6.283); ctx.fill(); } }); }
+  for (const g of gifts) { const faces = boxFaces(g); for (const face of faces) items.push({ z: face.z, draw: () => drawFace(g, face) }); if (!g.trunk) { const top = faces.find(f => f.top); items.push({ z: top.z - 0.03, draw: () => drawBow(g) }); } }
+  items.sort((a, b) => b.z - a.z).forEach(i => i.draw());
+
+  // Lights and the star glow on top (additive).
+  ctx.globalCompositeOperation = 'lighter';
+  for (const l of lights) { const q = project(l), tw = reduce ? 0.8 : 0.55 + 0.45 * Math.sin(time * 3 + l.ph); const back = q.z > 7.2 ? 0.45 : 1; glowDot(q.X, q.Y, 1.6 * (q.f / 120), l.c, tw * back); }
+  const top = project({ x: 0, y: BASE_Y + TREE_H + 0.12, z: 0 }), pulse = reduce ? 1 : 1 + 0.12 * Math.sin(time * 2.2);
+  glowDot(top.X, top.Y, 0.06 * top.f * pulse, '#ffd24a', 1);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = '#ffe27a';
+  ctx.beginPath(); for (let i = 0; i < 10; i++) { const r = (i % 2 ? 0.07 : 0.17) * top.f * pulse, a = -Math.PI / 2 + i * Math.PI / 5 + yaw * 0.3; ctx.lineTo(top.X + Math.cos(a) * r, top.Y + Math.sin(a) * r); } ctx.closePath(); ctx.fill();
+
+  // Falling snow, in front of and behind the tree.
+  for (const s of snow) {
+    if (!reduce) { s.y -= s.v * dt; s.x += Math.sin(time + s.d) * 0.1 * dt; if (s.y < BASE_Y - 0.3) { s.y = 5; s.x = rnd(-6, 6); s.z = rnd(-6, 6); } }
+    const q = project(s); if (q.z < 1) continue;
+    dot(q.X, q.Y, s.s * (q.f / 150), '#ffffff', Math.min(0.9, 6 / q.z));
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---- Waking the demo -------------------------------------------------------------------------------
+// The check loads one small file from the demo with a <script> tag (no fetch): the app's 343-byte audio
+// worklet, which only defines a class and calls registerProcessor('falcon-tap'). Stand-ins below catch that
+// call, so the demo counts as awake only when the real file arrives. Render's wake-up screen is an HTML page:
+// as a script it fails or does nothing, so it never counts. Every try also wakes the server.
+const LOCAL = ['127.0.0.1', 'localhost'].includes(location.hostname);   // testing on this computer
+const DEMO = LOCAL ? 'http://127.0.0.1:8010' : 'https://falcon-follow-up-demo.onrender.com';
+const OPEN = DEMO + '/coach';
+const msg = document.getElementById('msg'), sub = document.getElementById('sub');
+let done = false, tries = 0;
+const started = Date.now();
+window.AudioWorkletProcessor = class {};
+window.registerProcessor = (name) => { if (name === 'falcon-tap') ready(); };
+window.addEventListener('error', (e) => { if (/AudioWorklet|registerProcessor|Unexpected token|Unexpected identifier/.test(e.message || '')) e.preventDefault(); });
+function ready() {
+  if (done) return; done = true;
+  msg.innerHTML = '<b>The demo is ready.</b> Opening it now…'; sub.innerHTML = `If nothing happens, <a href="${OPEN}">open the demo</a>.`;
+  setTimeout(() => location.assign(OPEN), 900);
+}
+function attempt() {
+  if (done) return; tries += 1;
+  const s = document.createElement('script'), t = setTimeout(() => s.remove(), 10000);
+  s.src = `${DEMO}/voice-tap.worklet.js?wake=${Date.now()}`;
+  s.onload = s.onerror = () => { clearTimeout(t); s.remove(); };
+  document.head.appendChild(s);
+  const secs = (Date.now() - started) / 1000;
+  if (secs > 240) sub.innerHTML = `This is taking longer than usual. You can wait here or <a href="${OPEN}">open the demo</a> and wait there.`;
+  else if (secs > 75) sub.textContent = 'Still waking up. The first start after a quiet spell can take a minute or two.';
+  setTimeout(attempt, secs > 240 ? 8000 : 4000);
+}
+attempt();
+</script>
+</body></html>
