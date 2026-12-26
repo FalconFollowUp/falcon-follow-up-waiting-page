@@ -171,14 +171,16 @@ const DEMO = LOCAL ? 'http://127.0.0.1:8010' : 'https://falcon-follow-up-demo.on
 const OPEN = DEMO + '/coach';
 const msg = document.getElementById('msg'), sub = document.getElementById('sub');
 let done = false, tries = 0;
+const MIN_SHOW = 7000;   // keep the tree on screen for at least 7 seconds, even when the demo is already awake
 const started = Date.now();
 window.AudioWorkletProcessor = class {};
 window.registerProcessor = (name) => { if (name === 'falcon-tap') ready(); };
 window.addEventListener('error', (e) => { if (/AudioWorklet|registerProcessor|Unexpected token|Unexpected identifier/.test(e.message || '')) e.preventDefault(); });
 function ready() {
   if (done) return; done = true;
-  msg.innerHTML = '<b>The demo is ready.</b> Opening it now…'; sub.innerHTML = `If nothing happens, <a href="${OPEN}">open the demo</a>.`;
-  setTimeout(() => location.assign(OPEN), 900);
+  const wait = Math.max(900, MIN_SHOW - (Date.now() - started));
+  msg.innerHTML = '<b>The demo is ready.</b> Opening it in a moment…'; sub.innerHTML = `Or <a href="${OPEN}">open the demo now</a>.`;
+  setTimeout(() => location.assign(OPEN), wait);
 }
 function attempt() {
   if (done) return; tries += 1;

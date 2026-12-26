@@ -2,7 +2,7 @@
 
 A small static page that keeps visitors company while the free online demo of Falcon Follow-up wakes up.
 
-The demo runs on a free server that sleeps when nobody uses it, and the first visit after a quiet spell can take about a minute. This page shows an animated 3D Christmas tree and checks every few seconds whether the demo is awake. As soon as it is, the page opens the demo by itself.
+The demo runs on a free server that sleeps when nobody uses it, and the first visit after a quiet spell can take about a minute. This page shows an animated 3D Christmas tree and checks every few seconds whether the demo is awake. As soon as it is, the page opens the demo by itself, after showing the tree for at least 7 seconds.
 
 - **Demo:** https://falcon-follow-up-demo.onrender.com/coach (made-up data only, no live AI)
 - **What is here:** only this page (`index.html`). No app code and no data.
